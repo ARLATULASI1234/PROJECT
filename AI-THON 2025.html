@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Wellness Monitor</title>
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --accent:#6c5ce7;
+      --good:#2ecc71; --ok:#f1c40f; --bad:#e74c3c;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#f7f9ff 0%,var(--bg) 100%);color:#0f172a}
+    .wrap{max-width:980px;margin:28px auto;padding:18px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:1.25rem}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:0.95rem}
+
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:18px;margin-top:18px}
+    @media (max-width:880px){.grid{grid-template-columns:1fr}}
+
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    .section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .mood-row{display:flex;gap:10px;align-items:center}
+    .mood-btn{border:1px solid #e6e9ef;background:transparent;padding:8px 12px;border-radius:10px;cursor:pointer;font-size:1rem}
+    .mood-btn.selected{border-color:var(--accent);box-shadow:0 4px 14px rgba(108,92,231,0.16)}
+
+    .emoji{font-size:1.35rem;margin-right:8px}
+    textarea{width:100%;height:90px;border-radius:8px;border:1px solid #e6e9ef;padding:10px;font-size:0.95rem}
+    button.primary{background:var(--accent);color:white;border:none;padding:10px 14px;border-radius:10px;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid #e6e9ef;padding:8px 10px;border-radius:8px;cursor:pointer}
+
+    .recommendation{padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(108,92,231,0.06),rgba(108,92,231,0.03));}
+    .small{font-size:0.9rem;color:var(--muted)}
+
+    .history-list{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow:auto;padding-right:6px}
+    .history-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;border:1px solid #f0f2f6;background:#fff}
+    .trend-canvas{width:100%;height:220px}
+
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:0.9rem}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Student Wellness Monitor</h1>
+        <p class="lead">Daily mood check-ins • Sentiment analysis • Personalized recommendations • Trend visualization</p>
+      </div>
+      <div class="small">Stored locally on this device • Responsive • Accessible</div>
+    </header>
+
+    <div class="grid">
+      <main class="card" aria-labelledby="checkinTitle">
+        <div id="checkinTitle" class="section-title">
+          <strong>Daily Check-in</strong>
+          <div class="small">Tap a mood, write a quick note, Save</div>
+        </div>
+
+        <div>
+          <label class="small">How are you feeling right now?</label>
+          <div class="mood-row" role="radiogroup" aria-label="Mood selector">
+            <button class="mood-btn" data-value="5" aria-pressed="false"><span class="emoji">😁</span>Great</button>
+            <button class="mood-btn" data-value="4" aria-pressed="false"><span class="emoji">🙂</span>Good</button>
+            <button class="mood-btn" data-value="3" aria-pressed="false"><span class="emoji">😐</span>Okay</button>
+            <button class="mood-btn" data-value="2" aria-pressed="false"><span class="emoji">😕</span>Tired</button>
+            <button class="mood-btn" data-value="1" aria-pressed="false"><span class="emoji">😞</span>Low</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <label class="small" for="notes">Notes / What's on your mind (optional)</label>
+          <textarea id="notes" placeholder="A sentence or two helps the app understand trends..."></textarea>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+          <button id="saveBtn" class="primary">Save Check-in</button>
+          <button id="clearBtn" class="ghost">Clear</button>
+          <div style="margin-left:auto;color:var(--muted);font-size:0.9rem" id="lastSaved">No entries yet</div>
+        </div>
+
+        <hr style="margin:14px 0;border:none;border-top:1px solid #eef2f7">
+
+        <div class="section-title"><strong>Today's Analysis</strong><div class="small">Quick AI-ish sentiment analysis</div></div>
+        <div id="analysisArea">
+          <div class="small">Mood: <span id="detectedMood">—</span></div>
+          <div class="small">Sentiment score: <span id="sentimentScore">—</span></div>
+          <div style="margin-top:10px" id="recommendation" class="recommendation">Complete a check-in to see personalized recommendations.</div>
+        </div>
+
+        <hr style="margin:14px 0;border:none;border-top:1px solid #eef2f7">
+
+        <div class="section-title"><strong>History & Export</strong><div class="small">Your data is stored locally</div></div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button id="exportBtn" class="ghost">Export CSV</button>
+          <button id="clearAllBtn" class="ghost">Clear All</button>
+        </div>
+        <div class="history-list" id="historyList" aria-live="polite"></div>
+      </main>
+
+      <aside class="card" aria-labelledby="trendTitle">
+        <div id="trendTitle" class="section-title"><strong>Trend Visualization</strong><div class="small">Mood over time</div></div>
+        <canvas id="trendCanvas" class="trend-canvas" width="600" height="300" role="img" aria-label="Mood trend chart"></canvas>
+        <div style="margin-top:12px" class="small">Legend: green = good, yellow = neutral, red = low</div>
+      </aside>
+    </div>
+
+    <footer class="small">Made for students — designed to be private and simple.</footer>
+  </div>
+
+  <script>
+    // ======= localStorage keys ======
+    const STORAGE_KEY = 'student_wellness_entries_v1';
+
+    // ======= simple sentiment lists (tiny client-side) ======
+    const POSITIVE = ['good','great','happy','excited','love','nice','optimistic','relaxed','calm','well','sleeped','sleep'];
+    const NEGATIVE = ['sad','depressed','tired','anxious','angry','stressed','upset','lonely','bad','panic','worried','hate'];
+
+    // ======= helpers ======
+    function q(selector){return document.querySelector(selector)}
+    function fmtDate(d){ return d.toISOString().slice(0,10)}
+
+    // ======= UI elements ======
+    const moodButtons = Array.from(document.querySelectorAll('.mood-btn'));
+    const notesEl = q('#notes');
+    const saveBtn = q('#saveBtn');
+    const clearBtn = q('#clearBtn');
+    const lastSaved = q('#lastSaved');
+    const detectedMoodEl = q('#detectedMood');
+    const sentimentScoreEl = q('#sentimentScore');
+    const recommendationEl = q('#recommendation');
+    const historyList = q('#historyList');
+    const trendCanvas = q('#trendCanvas');
+    const exportBtn = q('#exportBtn');
+    const clearAllBtn = q('#clearAllBtn');
+
+    let selectedMood = null;
+
+    moodButtons.forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        selectedMood = Number(btn.dataset.value);
+        moodButtons.forEach(b=>{b.classList.toggle('selected', b===btn); b.setAttribute('aria-pressed', b===btn)});
+        updateAnalysis();
+      })
+      btn.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') {e.preventDefault(); btn.click()} })
+    })
+
+    clearBtn.addEventListener('click', ()=>{ selectedMood=null; notesEl.value=''; moodButtons.forEach(b=>{b.classList.remove('selected'); b.setAttribute('aria-pressed','false')}); updateAnalysis(); })
+
+    // Basic sentiment scoring: -1..+1
+    function analyzeSentiment(text){
+      if(!text) return 0;
+      const words = text.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean);
+      let score=0;
+      words.forEach(w=>{ if(POSITIVE.includes(w)) score += 1; if(NEGATIVE.includes(w)) score -= 1 });
+      const norm = Math.max(-5, Math.min(5, score));
+      return Math.round((norm/5)*100)/100; // -1..1 rounded
+    }
+
+    function pickRecommendation(mood, sentiment, text){
+      // Very simple rule-based recommendations
+      if(mood===5 || sentiment>0.4) return "You're doing well — keep it up! Try a short gratitude list (3 things) or a 5-minute mindful break.";
+      if(mood===4 || sentiment>0.1) return "Feeling good. Consider a brief walk, connecting with a friend, or journaling one positive thing.";
+      if(mood===3 || (sentiment<=0.1 && sentiment>=-0.1)) return "You're okay. Try small routines: hydrate, stretch, or set one tiny goal for the day.";
+      if(mood===2 || sentiment<-0.1) return "Tired or stressed — rest is important. Consider a short nap, deep breathing (4-4-4), or reaching out to a peer.";
+      if(mood===1 || sentiment<=-0.4) return "Having a rough time. If possible, talk to a friend or counsellor. Try grounding: 5 things you can see/hear/touch. If you feel unsafe, contact local emergency help.";
+      // fallback based on text keywords
+      if(text && /sleep|insomnia|exhaust/i.test(text)) return "Sleep and routine support: try a wind-down routine, avoid screens 30 mins before bed.";
+      return "Try a short break: breathe for 1-2 minutes, drink water, and notice one good thing around you.";
+    }
+
+    function updateAnalysis(){
+      const text = notesEl.value.trim();
+      const sentiment = analyzeSentiment(text);
+      const moodLabel = selectedMood ? (selectedMood>=5? 'Great' : selectedMood>=4? 'Good' : selectedMood===3? 'Okay' : selectedMood===2? 'Tired' : 'Low') : '—';
+      detectedMoodEl.textContent = moodLabel;
+      sentimentScoreEl.textContent = sentiment===0? 'neutral' : sentiment>0? '+'+sentiment : sentiment;
+      recommendationEl.textContent = pickRecommendation(selectedMood, sentiment, text);
+    }
+
+    notesEl.addEventListener('input', updateAnalysis);
+
+    // ======= persistence ======
+    function loadEntries(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      }catch(e){return []}
+    }
+    function saveEntries(entries){ localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)) }
+
+    function addEntry(entry){
+      const entries = loadEntries();
+      entries.push(entry);
+      // keep last 365 entries to avoid bloating
+      saveEntries(entries.slice(-365));
+    }
+
+    // ======= Save handler ======
+    saveBtn.addEventListener('click', ()=>{
+      const notes = notesEl.value.trim();
+      if(!selectedMood && !notes){ alert('Please select a mood or write a short note before saving.'); return; }
+      const now = new Date();
+      const sentiment = analyzeSentiment(notes);
+      const entry = {date: now.toISOString(), mood: selectedMood || Math.round((sentiment+1)/2*5) || 3, sentiment, notes};
+      addEntry(entry);
+      lastSaved.textContent = 'Saved — ' + now.toLocaleString();
+      // clear inputs for next time
+      selectedMood=null; moodButtons.forEach(b=>{b.classList.remove('selected'); b.setAttribute('aria-pressed','false')}); notesEl.value=''; updateAnalysis(); renderHistory(); drawTrend();
+    })
+
+    // ======= history & UI rendering ======
+    function renderHistory(){
+      const entries = loadEntries().slice().reverse();
+      historyList.innerHTML='';
+      if(entries.length===0){ historyList.innerHTML='<div class="small" style="color:var(--muted)">No check-ins yet</div>'; return }
+      entries.forEach((e, i)=>{
+        const div = document.createElement('div'); div.className='history-item';
+        const left = document.createElement('div'); left.innerHTML = `<strong>${fmtDate(new Date(e.date))}</strong><div class="small">Mood: ${e.mood} • Sentiment: ${e.sentiment}</div>`;
+        const right = document.createElement('div');
+        const note = document.createElement('div'); note.className='small'; note.style.maxWidth='220px'; note.style.overflow='hidden'; note.style.textOverflow='ellipsis'; note.style.whiteSpace='nowrap'; note.title = e.notes || '';
+        note.textContent = e.notes || '—';
+        right.appendChild(note);
+        div.appendChild(left); div.appendChild(right);
+        historyList.appendChild(div);
+      })
+    }
+
+    // ======= Export CSV ======
+    exportBtn.addEventListener('click', ()=>{
+      const entries = loadEntries();
+      if(entries.length===0){ alert('No data to export.'); return }
+      const header = ['date','mood','sentiment','notes'];
+      const rows = [header.join(',')].concat(entries.map(e=>[e.date,e.mood,e.sentiment, '"'+(e.notes||'').replace(/"/g,'""')+'"'].join(',')));
+      const blob = new Blob([rows.join('\n')], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download = 'wellness_export_'+(new Date()).toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    })
+
+    clearAllBtn.addEventListener('click', ()=>{
+      if(!confirm('Clear all saved check-ins? This cannot be undone.')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory(); drawTrend(); lastSaved.textContent = 'Cleared';
+    })
+
+    // ======= Trend drawing (simple lightweight custom chart) ======
+    function drawTrend(){
+      const ctx = trendCanvas.getContext('2d');
+      const w = trendCanvas.width = trendCanvas.clientWidth * devicePixelRatio;
+      const h = trendCanvas.height = trendCanvas.clientHeight * devicePixelRatio;
+      ctx.clearRect(0,0,w,h);
+      const entries = loadEntries();
+      if(entries.length===0){
+        ctx.fillStyle = '#94a3b8'; ctx.font = (12*devicePixelRatio)+'px sans-serif'; ctx.fillText('No data to show. Add a check-in.', 10*devicePixelRatio, 30*devicePixelRatio); return;
+      }
+      // Prepare last up to 30 entries
+      const data = entries.slice(-30).map(e=>({d:new Date(e.date), value: Number(e.mood)}));
+      data.sort((a,b)=>a.d - b.d);
+      const padding = 40*devicePixelRatio;
+      const plotW = w - padding*1.5; const plotH = h - padding;
+      // X/Y mapping
+      const minVal = 1, maxVal = 5;
+      const xStep = plotW / Math.max(1, data.length-1);
+      // draw axes
+      ctx.strokeStyle = '#e6eef6'; ctx.lineWidth = 1*devicePixelRatio;
+      ctx.beginPath(); ctx.moveTo(padding, padding); ctx.lineTo(padding, padding+plotH); ctx.lineTo(padding+plotW, padding+plotH); ctx.stroke();
+      // Y labels
+      ctx.fillStyle = '#475569'; ctx.font = (11*devicePixelRatio)+'px sans-serif'; ctx.textAlign = 'right';
+      for(let v=1; v<=5; v++){
+        const y = padding + plotH - ((v-minVal)/(maxVal-minVal))*plotH;
+        ctx.fillText(v.toString(), padding-6*devicePixelRatio, y+4*devicePixelRatio);
+        ctx.strokeStyle = '#f1f5f9'; ctx.beginPath(); ctx.moveTo(padding, y); ctx.lineTo(padding+plotW, y); ctx.stroke();
+      }
+      // draw data line
+      ctx.lineWidth = 2*devicePixelRatio; ctx.strokeStyle = '#6c5ce7'; ctx.beginPath();
+      data.forEach((pt, i)=>{
+        const x = padding + i * xStep;
+        const y = padding + plotH - ((pt.value-minVal)/(maxVal-minVal))*plotH;
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+      // fill area with gradient
+      const grad = ctx.createLinearGradient(0,padding,0,padding+plotH);
+      grad.addColorStop(0,'rgba(108,92,231,0.12)'); grad.addColorStop(1,'rgba(108,92,231,0.02)');
+      ctx.fillStyle = grad; ctx.lineTo(padding+plotW, padding+plotH); ctx.lineTo(padding, padding+plotH); ctx.closePath(); ctx.fill();
+      // draw points colored by value
+      data.forEach((pt, i)=>{
+        const x = padding + i * xStep; const y = padding + plotH - ((pt.value-minVal)/(maxVal-minVal))*plotH;
+        ctx.beginPath(); ctx.arc(x,y,4*devicePixelRatio,0,Math.PI*2);
+        // color mapping
+        let color = '#e74c3c'; if(pt.value>=4) color = '#2ecc71'; else if(pt.value===3) color = '#f1c40f';
+        ctx.fillStyle = color; ctx.fill();
+        // small tooltip on hover handled by event listener below
+      });
+
+      // Interactive tooltip
+      trendCanvas.onmousemove = function(e){
+        const rect = trendCanvas.getBoundingClientRect(); const mx = (e.clientX-rect.left)*devicePixelRatio; const my = (e.clientY-rect.top)*devicePixelRatio;
+        // find nearest point
+        let nearest = null; let minDist = Infinity;
+        data.forEach((pt,i)=>{
+          const x = padding + i * xStep; const y = padding + plotH - ((pt.value-minVal)/(maxVal-minVal))*plotH;
+          const d = Math.hypot(mx-x,my-y);
+          if(d<minDist){ minDist=d; nearest={pt,i,x,y} }
+        });
+        // if close enough show small overlay
+        drawTrend(); // redraw to clear hover artifacts
+        if(nearest && minDist < 14*devicePixelRatio){
+          const {pt,x,y} = nearest;
+          // circle highlight
+          ctx.beginPath(); ctx.arc(x,y,6*devicePixelRatio,0,Math.PI*2); ctx.lineWidth=2*devicePixelRatio; ctx.strokeStyle='#0f172a'; ctx.stroke();
+          // tooltip box
+          const text = `${fmtDate(pt.d)} — Mood ${pt.value}`;
+          ctx.font = (11*devicePixelRatio)+'px sans-serif'; ctx.textAlign='left'; ctx.fillStyle = '#0f172a';
+          const measure = ctx.measureText(text); const tw = measure.width + 12*devicePixelRatio; const th = 22*devicePixelRatio;
+          let tx = x + 8*devicePixelRatio; let ty = y - th - 8*devicePixelRatio; if(ty<padding) ty = y + 8*devicePixelRatio;
+          ctx.fillStyle = 'rgba(255,255,255,0.98)'; ctx.fillRect(tx, ty, tw, th);
+          ctx.strokeStyle = '#e6eef6'; ctx.strokeRect(tx, ty, tw, th);
+          ctx.fillStyle = '#0f172a'; ctx.fillText(text, tx+6*devicePixelRatio, ty + 14*devicePixelRatio);
+        }
+      }
+    }
+
+    // ======= init ======
+    (function init(){ renderHistory(); drawTrend(); updateAnalysis();
+      // ensure chart resizes on window resize
+      let resizeTimer; window.addEventListener('resize', ()=>{ clearTimeout(resizeTimer); resizeTimer=setTimeout(()=>drawTrend(),120); });
+    })();
+  </script>
+</body>
+</html>
